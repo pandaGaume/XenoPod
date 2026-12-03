@@ -187,7 +187,7 @@ Changes made for printing:
 - The buck converter has no fixing feature (tape or a small bracket).
 - The console meets the base taper with a small step at its top corners (cosmetic).
 - The BaseShell / BaseCrown joint has no locating lip: the 4 screws (3.4 mm holes) align it to about 0.2 mm. Glue can be added if the seam shows.
-- The LED ring PCB was laid out by script and checked by the script's own clearance check; open the KiCad file and run KiCad's DRC before ordering (see pcb/led_ring/README.md).
+- The LED ring PCB is laid out by script; KiCad's DRC passes (0 violations) and KiCad plots the Gerbers. Check the LED pinout against your datasheet before ordering (see pcb/led_ring/README.md).
 - A build stage can leave a sub-component active in Fusion, which ghosts every other component. `stage()` reactivates the root component at the end; if the model looks see-through after manual edits, activate the root component.
 - No logo is engraved by default: the `logo` stage only engraves an SVG you supply.
 - Sealing (gaskets, vent of the fill cap) is to be validated on a print.
