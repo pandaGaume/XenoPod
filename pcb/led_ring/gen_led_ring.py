@@ -1,8 +1,9 @@
 """XenoPod X85 LED ring PCB generator.
 
 One geometry model, written out as:
-  - XenoPod_LED_ring.kicad_pcb   KiCad 8 board (open it, press B to refill the zone, run DRC)
-  - gerber/*.g*, gerber/*.drl    fabrication files (2 layers, 1.6 mm), zipped in XenoPod_LED_ring_gerber.zip
+  - XenoPod_LED_ring.kicad_pcb / .kicad_pro   KiCad board and project (design rules)
+  - gerber/*                     fabrication files (2 layers, 1.6 mm), zipped in XenoPod_LED_ring_gerber.zip;
+                                 with kicad-cli installed: zone filled, KiCad DRC (must pass), plotted by KiCad
   - bom.csv, cpl.csv             JLCPCB assembly files (BOM, placement)
   - preview.png                  top and bottom copper, mask and silkscreen
 and checked by a small clearance check (copper to copper, copper to edge) before anything is written.
@@ -26,12 +27,12 @@ NAME = 'XenoPod_LED_ring'
 
 # ---------------------------------------------------------------- design rules / geometry (mm)
 R_IN, R_OUT = 44.5, 51.5          # board edges (ledPcbID / 2, ledPcbOD / 2)
-EDGE_CLR = 0.3                    # copper to board edge
+EDGE_CLR = 0.5                    # copper to board edge (KiCad default rule; fabs accept 0.3)
 CLR = 0.2                         # copper to copper (JLCPCB standard: 0.127)
 R_LED = 47.8
 N_LED = 24
 WIRE_GAP = 11                     # gap after LED index 11 (172.5 deg) -> gap centre 180 deg
-R_VDD, W_VDD = 45.13, 0.6         # 5V ring on top copper
+R_VDD, W_VDD = 45.22, 0.4         # 5V ring on top copper
 W_SIG, W_PWR = 0.25, 0.4
 VIA_D, VIA_DRILL = 0.6, 0.3
 THT_D, THT_DRILL = 1.7, 1.0
@@ -134,7 +135,7 @@ for k in range(N_LED):
     # 5V stub from the VDD pad of the left LED down to the ring
     vdd = pad_center(left, '1')
     rr = math.hypot(*vdd)
-    add_track(vdd, (vdd[0] * R_VDD / rr, vdd[1] * R_VDD / rr), 0.5, '+5V')
+    add_track(vdd, (vdd[0] * R_VDD / rr, vdd[1] * R_VDD / rr), W_VDD, '+5V')
     if k == WIRE_GAP:
         ref = 'J1'
         parts.append(dict(ref=ref, value='wire pads 5V GND DI DO', fp='WirePads_2x2', frame=g, kind='wire', lcsc=''))
@@ -147,7 +148,7 @@ for k in range(N_LED):
         add_track(pad_center(right, '3'), g.P(1.3, 1.6), W_PWR, 'GND')            # D1 VSS -> GND pad
         p5 = g.P(-1.3, -1.0)
         r5 = math.hypot(*p5)
-        add_track(p5, (p5[0] * R_VDD / r5, p5[1] * R_VDD / r5), 0.5, '+5V')
+        add_track(p5, (p5[0] * R_VDD / r5, p5[1] * R_VDD / r5), W_VDD, '+5V')
         continue
     # data: DOUT(left) -> DIN(right)
     net = dout_net(k)
@@ -512,7 +513,9 @@ def write_kicad(path):
                           (47, 'F.CrtYd', 'user "F.Courtyard"'), (48, 'B.Fab', 'user'), (49, 'F.Fab', 'user')):
         L.append('\t\t(%d "%s" %s)' % (n, name, kind))
     L.append('\t)')
-    L.append('\t(setup (pad_to_mask_clearance %.2f) (allow_soldermask_bridges_in_footprints no))' % MASK_EXP)
+    # aux (drill / place file) origin 60 mm left and below the board centre: Gerbers and CPL share one frame
+    L.append('\t(setup (pad_to_mask_clearance %.2f) (allow_soldermask_bridges_in_footprints no) (aux_axis_origin %s))'
+             % (MASK_EXP, kxy((-OFF, -OFF))))
     for n, i in NET_ID.items():
         L.append('\t(net %d "%s")' % (i, n))
 
@@ -664,6 +667,52 @@ def write_preview(path):
     fig.savefig(path.replace('.png', '_detail.png'), dpi=130)
 
 
+def write_project(path):
+    """Minimal KiCad project: design rules used by the generator, footprint library warnings off
+    (the footprints live in the board only, there is no XenoPod library)."""
+    import json
+    pro = {
+        'board': {'design_settings': {
+            'rules': {'min_clearance': CLR, 'min_copper_edge_clearance': EDGE_CLR, 'min_track_width': 0.2,
+                      'min_via_diameter': 0.5, 'min_through_hole_diameter': 0.3, 'min_hole_clearance': 0.25},
+            'rule_severities': {'lib_footprint_issues': 'ignore', 'lib_footprint_mismatch': 'ignore'}}},
+        'meta': {'filename': os.path.basename(path), 'version': 1},
+    }
+    with open(path, 'w', encoding='utf-8') as fh:
+        json.dump(pro, fh, indent=2)
+
+
+def kicad_cli():
+    import glob
+    hits = sorted(glob.glob(r'C:\Program Files\KiCad\*\bin\kicad-cli.exe')) + sorted(glob.glob('/usr/bin/kicad-cli'))
+    return hits[-1] if hits else None
+
+
+def kicad_fab(cli, board, out):
+    """Refill the GND zone, run KiCad's DRC (stop on any violation), then plot Gerbers and drill with KiCad."""
+    import shutil
+    import subprocess
+    report = os.path.join(HERE, 'drc_report.txt')
+    r = subprocess.run([cli, 'pcb', 'drc', '--refill-zones', '--save-board', '--severity-all', '--exit-code-violations',
+                        '-o', report, board], capture_output=True, text=True)
+    print('KiCad DRC exit code %d (report: drc_report.txt)' % r.returncode)
+    if r.returncode != 0:
+        raise SystemExit('KiCad DRC found violations, see drc_report.txt')
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    subprocess.run([cli, 'pcb', 'export', 'gerbers', '-o', out + os.sep, '--use-drill-file-origin',
+                    '-l', 'F.Cu,B.Cu,F.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts', board], check=True,
+                   capture_output=True)
+    subprocess.run([cli, 'pcb', 'export', 'drill', '-o', out + os.sep, '--drill-origin', 'plot', board], check=True,
+                   capture_output=True)
+    paths = sorted(os.path.join(out, f) for f in os.listdir(out))
+    with zipfile.ZipFile(os.path.join(HERE, NAME + '_gerber.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
+        for p in paths:
+            z.write(p, os.path.basename(p))
+    return paths
+
+
 if __name__ == '__main__':
     errs = drc()
     print('clearance check: %d problem(s)' % len(errs))
@@ -671,8 +720,16 @@ if __name__ == '__main__':
         print('  ' + e)
     if errs:
         raise SystemExit(1)
-    write_kicad(os.path.join(HERE, NAME + '.kicad_pcb'))
-    files = write_gerbers(os.path.join(HERE, 'gerber'))
+    board = os.path.join(HERE, NAME + '.kicad_pcb')
+    write_kicad(board)
+    write_project(os.path.join(HERE, NAME + '.kicad_pro'))
+    cli = kicad_cli()
+    if cli:
+        print('KiCad found:', cli)
+        files = kicad_fab(cli, board, os.path.join(HERE, 'gerber'))
+    else:
+        print('KiCad not found: writing Gerbers with the built-in writer')
+        files = write_gerbers(os.path.join(HERE, 'gerber'))
     write_assembly()
     write_preview(os.path.join(HERE, 'preview.png'))
     print('parts: %d LEDs, %d capacitors, %d vias, %d tracks' % (

@@ -10,7 +10,7 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'LEDDiffuser.step',
-/* time_stamp */ '2026-12-03T12:42:26+01:00',
+/* time_stamp */ '2026-12-03T14:09:26+01:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
@@ -272,7 +272,7 @@ SOLID_ANGLE_UNIT()
 #221=PRODUCT_DEFINITION_SHAPE('',$,#224);
 #222=SHAPE_REPRESENTATION('',(#128),#214);
 #223=PRODUCT_DEFINITION_CONTEXT('part definition',#228,'design');
-#224=PRODUCT_DEFINITION('2026-12-03-12-42-26-870','LEDDiffuser',#225,#223);
+#224=PRODUCT_DEFINITION('2026-12-03-14-09-26-423','LEDDiffuser',#225,#223);
 #225=PRODUCT_DEFINITION_FORMATION('',$,#230);
 #226=PRODUCT_RELATED_PRODUCT_CATEGORY('LEDDiffuser','LEDDiffuser',(#230));
 #227=APPLICATION_PROTOCOL_DEFINITION('international standard',
@@ -280,7 +280,7 @@ SOLID_ANGLE_UNIT()
 #228=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #229=PRODUCT_CONTEXT('part definition',#228,'mechanical');
-#230=PRODUCT('2026-12-03-12-42-26-870','LEDDiffuser',$,(#229));
+#230=PRODUCT('2026-12-03-14-09-26-423','LEDDiffuser',$,(#229));
 #231=PRESENTATION_STYLE_ASSIGNMENT((#233));
 #232=PRESENTATION_STYLE_ASSIGNMENT((#234));
 #233=SURFACE_STYLE_USAGE(.BOTH.,#235);

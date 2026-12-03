@@ -17,7 +17,7 @@ import sys, importlib
 sys.path.insert(0, r'<repo>/cad/x85')
 import x85lib, x85_build
 importlib.reload(x85lib); importlib.reload(x85_build)
-for s in ('doc', 'params', 'base', 'lid', 'led', 'internals', 'refs', 'conduits', 'text', 'logo', 'look'):
+for s in ('doc', 'params', 'base', 'lid', 'led', 'internals', 'refs', 'conduits', 'text', 'logo', 'look', 'tidy'):
     x85_build.stage(s)
 x85_build.stage('check')     # interference report in cad/x85/out/interference.txt
 for s in ('views', 'exploded', 'sections'):
@@ -27,6 +27,8 @@ x85_build.stage('export')    # STEP (assembly position), STL / 3MF (print orient
 
 Run one stage per call: the base, check and export stages take a while. `base` deletes and rebuilds the whole Base component (BaseShell, BaseCrown, BottomPlate, TubeSeatPlate), so rerun `internals`, `text` and `look` after it.
 The `export` stage picks each part's print orientation itself: it meshes the part, tries the six axis-aligned orientations plus tilts about X (for the inclined OLED parts), and keeps the one with the least surface steeper than 45 degrees (`print_orientation.txt` lists the result).
+The model is built the way it would be by hand: each part starts from one sketch on an origin plane, and the features of the same sketch reach their height with a start offset instead of a plane of their own; holes, counterbores, slots, bosses and identical items (diffusers, LED strips) share one sketch and one feature; construction planes are only made where a sketch needs one (OLED angle, DC jack azimuth, split plane, conduit sections). Every cut only touches the bodies of its own component. The timeline has about 220 items (40 of them component occurrences).
+The `tidy` stage then groups the timeline into about 40 named, collapsed blocks: one per part, and one per functional section for BaseShell (outer form, panels and lit slots, tube seat pocket, conduit sockets, pillars and crown joint, OLED console, rear vents and DC jack, base split, engravings) and LidShell. It only moves timeline items into groups, never changes geometry, and dissolves its old groups first, so rerun it last after any other stage.
 The optional `logo` stage engraves `cad/x85/logo.svg` (a file you supply) on the front face of the lid, scaled to 24 mm wide; it is skipped when the file is absent.
 To change the design, edit the user parameters in Fusion (Modify > Change Parameters) for the dimensions that are expression driven, or change `PARAMS` and rerun the stages from `params` on.
 
@@ -138,11 +140,11 @@ Figures from `print_orientation.txt` (overhang = surface steeper than 45°, brid
 | Part | Orientation | Overhang (mm²) | What it is |
 |---|---|---|---|
 | BaseShell | upside down (joint face z 41 on the bed) | about 720 | lower lit slot bridges, 0.8 mm panel ledges, the two small OLED bosses |
-| BaseCrown | as modelled (joint face on the bed) | about 730 | ring slot bridges, insert hole ceilings |
+| BaseCrown | as modelled (joint face on the bed) | about 500 | ring slot bridges, insert hole ceilings |
 | BottomPlate | flat, outer face down | about 400 | counterbore and foot recess ceilings |
 | TubeSeatPlate | flat, chamfer down | about 520 | the 45° centring chamfer |
 | OLEDHolder, OLEDBracket, OLEDBezel | lying on their front face | 0 to 3 | |
-| ElectronicsTray | flat | about 10 | |
+| ElectronicsTray | flat | about 5 | |
 | PumpHolder | saddles up | about 240 | cable tie slot bridges |
 | SlotDiffusers | flanges on the bed | about 420 | the bar ends (2 mm) |
 | LEDRingHolder | floor down | about 650 | the 12 window bridges |
@@ -187,7 +189,7 @@ Changes made for printing:
 - The buck converter has no fixing feature (tape or a small bracket).
 - The console meets the base taper with a small step at its top corners (cosmetic).
 - The BaseShell / BaseCrown joint has no locating lip: the 4 screws (3.4 mm holes) align it to about 0.2 mm. Glue can be added if the seam shows.
-- The LED ring PCB was laid out by script and checked by the script's own clearance check; open the KiCad file and run KiCad's DRC before ordering (see pcb/led_ring/README.md).
+- The LED ring PCB is laid out by script; KiCad's DRC passes (0 violations) and KiCad plots the Gerbers. Check the LED pinout against your datasheet before ordering (see pcb/led_ring/README.md).
 - A build stage can leave a sub-component active in Fusion, which ghosts every other component. `stage()` reactivates the root component at the end; if the model looks see-through after manual edits, activate the root component.
 - No logo is engraved by default: the `logo` stage only engraves an SVG you supply.
 - Sealing (gaskets, vent of the fill cap) is to be validated on a print.
