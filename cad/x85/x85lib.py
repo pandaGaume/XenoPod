@@ -82,30 +82,60 @@ def hide(pl):
     return pl
 
 
+def neg(e):
+    return ('-(%s)' % e) if isinstance(e, str) else -e
+
+
+def _key(e):
+    return e if isinstance(e, str) else '%g mm' % e
+
+
+def named_plane(c, name, make):
+    """Construction plane of c called name, created once by make() and then reused."""
+    pl = c.constructionPlanes.itemByName(name)
+    if pl:
+        return pl
+    pl = make()
+    pl.name = name
+    return hide(pl)
+
+
+def _offset(c, base, name, d):
+    def make():
+        pi = c.constructionPlanes.createInput()
+        pi.setByOffset(base, VI(d))
+        return c.constructionPlanes.add(pi)
+    return named_plane(c, name, make)
+
+
 def pz(c, z):
     if isinstance(z, (int, float)) and abs(z) < 1e-9:
         return c.xYConstructionPlane
-    pi = c.constructionPlanes.createInput()
-    pi.setByOffset(c.xYConstructionPlane, VI(z))
-    return hide(c.constructionPlanes.add(pi))
+    return _offset(c, c.xYConstructionPlane, 'Z %s' % _key(z), z)
 
 
 def py(c, y):
     n = c.xZConstructionPlane.geometry.normal.y
-    if n < 0:
-        y = ('-(%s)' % y) if isinstance(y, str) else -y
-    pi = c.constructionPlanes.createInput()
-    pi.setByOffset(c.xZConstructionPlane, VI(y))
-    return hide(c.constructionPlanes.add(pi))
+    return _offset(c, c.xZConstructionPlane, 'Y %s' % _key(y), neg(y) if n < 0 else y)
 
 
 def px(c, x):
     n = c.yZConstructionPlane.geometry.normal.x
-    if n < 0:
-        x = ('-(%s)' % x) if isinstance(x, str) else -x
-    pi = c.constructionPlanes.createInput()
-    pi.setByOffset(c.yZConstructionPlane, VI(x))
-    return hide(c.constructionPlanes.add(pi))
+    return _offset(c, c.yZConstructionPlane, 'X %s' % _key(x), neg(x) if n < 0 else x)
+
+
+def az_plane(c, angle_deg):
+    """Vertical plane through the Z axis whose normal points to azimuth angle_deg (radial direction)."""
+    def make():
+        pi = c.constructionPlanes.createInput()
+        pi.setByAngle(c.zConstructionAxis, VI('%g deg' % angle_deg), c.yZConstructionPlane)
+        pl = c.constructionPlanes.add(pi)
+        n = pl.geometry.normal
+        a = math.radians(angle_deg)
+        if abs(n.x * math.cos(a) + n.y * math.sin(a)) < 0.999:
+            raise RuntimeError('az_plane %g: normal %s' % (angle_deg, (n.x, n.y, n.z)))
+        return pl
+    return named_plane(c, 'Azimuth %g' % angle_deg, make)
 
 
 def sweep(c, prof, first_curve, op, name=None):
@@ -120,19 +150,18 @@ def sweep(c, prof, first_curve, op, name=None):
 
 def radial_plane(c, angle_deg, r):
     """Vertical plane tangent to radius r at azimuth angle_deg, normal pointing outward."""
-    pi = c.constructionPlanes.createInput()
-    pi.setByAngle(c.zConstructionAxis, VI('%.6f deg' % angle_deg), c.yZConstructionPlane)
-    rad = hide(c.constructionPlanes.add(pi))
+    rad = az_plane(c, angle_deg)
     n = rad.geometry.normal
     want = (math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg)))
     sgn = 1 if n.x * want[0] + n.y * want[1] > 0 else -1
-    pi = c.constructionPlanes.createInput()
-    pi.setByOffset(rad, VI(sgn * r if not isinstance(r, str) else ('%s' % r if sgn > 0 else '-(%s)' % r)))
-    return hide(c.constructionPlanes.add(pi))
+    return _offset(c, rad, 'Azimuth %g at %s' % (angle_deg, _key(r)), r if sgn > 0 else neg(r))
 
 
 def sk(c, plane, name=None):
-    s = c.sketches.add(plane)
+    if plane.objectType == adsk.fusion.BRepFace.classType():
+        s = c.sketches.addWithoutEdges(plane)
+    else:
+        s = c.sketches.add(plane)
     s.isVisible = False
     if name:
         s.name = name
@@ -140,7 +169,9 @@ def sk(c, plane, name=None):
 
 
 def spt(s, p):
-    return s.modelToSketchSpace(P(*p))
+    """Model point (mm) to sketch space, projected onto the sketch plane (features then use start offsets)."""
+    q = s.modelToSketchSpace(P(*p))
+    return adsk.core.Point3D.create(q.x, q.y, 0)
 
 
 def _axes(s):
@@ -270,6 +301,44 @@ def pick(s, area=None, at=None):
     return min(profs, key=lambda p: abs(p.areaProperties().area * 100 - area))
 
 
+def _centre(p):
+    bb = p.boundingBox
+    return adsk.core.Point3D.create((bb.minPoint.x + bb.maxPoint.x) / 2, (bb.minPoint.y + bb.maxPoint.y) / 2, 0)
+
+
+def profs(s, at=None, area=None, where=None, tol=0.3, exclude=False):
+    """Profiles of s, chosen by centre (any of the model points at, within tol mm), by area (mm2, or a list
+    of areas, 1 % tolerance) and/or by where(model centre in mm, area). exclude=True inverts the choice."""
+    pts = [spt(s, a) for a in at] if at else None
+    areas = None if area is None else (area if isinstance(area, (list, tuple)) else [area])
+    out = []
+    for p in s.profiles:
+        q = _centre(p)
+        a = p.areaProperties().area * 100
+        ok = True
+        if pts is not None:
+            ok = any(q.distanceTo(t) * 10 < tol for t in pts)
+        if ok and areas is not None:
+            ok = any(abs(a - A) <= 0.01 * A + 0.05 for A in areas)
+        if ok and where is not None:
+            m = s.sketchToModelSpace(q)
+            ok = where((m.x * 10, m.y * 10, m.z * 10), a)
+        if ok != exclude:
+            out.append(p)
+    if not out:
+        raise RuntimeError('no profile matched in sketch %s' % s.name)
+    return OC(out)
+
+
+def largest(s):
+    return max(list(s.profiles), key=lambda p: p.areaProperties().area)
+
+
+def disc(d):
+    d = ev(d)
+    return math.pi / 4 * d * d
+
+
 def allp(s):
     return OC(list(s.profiles))
 
@@ -280,22 +349,64 @@ def ann(D, d):
 
 
 # ---------------------------------------------------------------- features
-def ext(c, prof, dist, op, name=None, neg=False, start=None):
+def _own(c, inp, op):
+    """A cut only touches the bodies of its own component (by default Fusion cuts every body it crosses,
+    in any component)."""
+    if op == CUT and c.bRepBodies.count:
+        inp.participantBodies = [b for b in c.bRepBodies]
+
+
+def ext(c, prof, dist, op, name=None, neg=False, start=None, taper=None):
     f = c.features.extrudeFeatures
     inp = f.createInput(prof, op)
-    inp.setOneSideExtent(adsk.fusion.DistanceExtentDefinition.create(VI(dist)), NEG if neg else POS)
+    if taper is None:
+        inp.setOneSideExtent(adsk.fusion.DistanceExtentDefinition.create(VI(dist)), NEG if neg else POS)
+    else:
+        inp.setOneSideExtent(adsk.fusion.DistanceExtentDefinition.create(VI(dist)), NEG if neg else POS,
+                             adsk.core.ValueInput.createByString(taper))
     if start is not None:
         inp.startExtent = adsk.fusion.OffsetStartDefinition.create(VI(start))
+    _own(c, inp, op)
     feat = f.add(inp)
     if name and op == NB:
         feat.bodies.item(0).name = name
     return feat
 
 
+def ext_two(c, prof, d1, d2, op, start=None):
+    """Extrude d1 along the sketch normal and d2 against it."""
+    f = c.features.extrudeFeatures
+    inp = f.createInput(prof, op)
+    inp.setTwoSidesExtent(adsk.fusion.DistanceExtentDefinition.create(VI(d1)),
+                          adsk.fusion.DistanceExtentDefinition.create(VI(d2)))
+    if start is not None:
+        inp.startExtent = adsk.fusion.OffsetStartDefinition.create(VI(start))
+    _own(c, inp, op)
+    return f.add(inp)
+
+
+def _sketch_of(prof):
+    p0 = prof.item(0) if isinstance(prof, adsk.core.ObjectCollection) else prof
+    return p0.parentSketch
+
+
+def ext_span(c, prof, w, a, d, op, name=None):
+    """Extrude along the model direction w (unit, parallel to the sketch normal) from coordinate a to a + d.
+    a and d may be expressions; the sketch plane must be an origin plane or an Azimuth plane."""
+    s = _sketch_of(prof)
+    n = s.xDirection.crossProduct(s.yDirection)
+    sg = 1 if n.x * w[0] + n.y * w[1] + n.z * w[2] > 0 else -1
+    o = s.origin
+    if abs(n.x * o.x + n.y * o.y + n.z * o.z) > 1e-7:
+        raise RuntimeError('ext_span: sketch %s is not on a plane through the origin' % s.name)
+    return ext(c, prof, d, op, name=name, neg=sg < 0, start=a if sg > 0 else neg(a))
+
+
 def ext_sym(c, prof, total, op, name=None):
     f = c.features.extrudeFeatures
     inp = f.createInput(prof, op)
     inp.setSymmetricExtent(VI(total), True)
+    _own(c, inp, op)
     feat = f.add(inp)
     if name and op == NB:
         feat.bodies.item(0).name = name
@@ -306,6 +417,7 @@ def revolve(c, prof, op, axis=None, name=None):
     f = c.features.revolveFeatures
     inp = f.createInput(prof, axis or c.zConstructionAxis, op)
     inp.setAngleExtent(False, VI('360 deg'))
+    _own(c, inp, op)
     feat = f.add(inp)
     if name and op == NB:
         feat.bodies.item(0).name = name
@@ -378,6 +490,42 @@ def face_z(body, up):
             if bz is None or (up and z > bz) or ((not up) and z < bz):
                 best, bz = f, z
     return best
+
+
+def face_at(body, n, p):
+    """Planar face of body with outward normal n that contains the model point p (mm)."""
+    best = None
+    for f, fn in planar_faces(body):
+        if fn.x * n[0] + fn.y * n[1] + fn.z * n[2] < 0.999:
+            continue
+        q = f.pointOnFace
+        if abs((q.x * 10 - p[0]) * n[0] + (q.y * 10 - p[1]) * n[1] + (q.z * 10 - p[2]) * n[2]) > 0.05:
+            continue
+        bb = f.boundingBox
+        if all(getattr(bb.minPoint, k) * 10 - 0.1 <= v <= getattr(bb.maxPoint, k) * 10 + 0.1 for k, v in zip('xyz', p)):
+            if best is None or f.area < best.area:
+                best = f
+    if best is None:
+        raise RuntimeError('no face with normal %s at %s' % (n, p))
+    return best
+
+
+def edges_where(face, keep):
+    """Edges of face whose bounding box centre (mm) passes keep((x, y, z))."""
+    out = []
+    for e in face.edges:
+        bb = e.boundingBox
+        m = tuple((getattr(bb.minPoint, k) + getattr(bb.maxPoint, k)) * 5 for k in 'xyz')
+        if keep(m):
+            out.append(e)
+    return out
+
+
+def face_z_at(body, z, up):
+    for f, n in planar_faces(body):
+        if ((up and n.z > 0.99) or ((not up) and n.z < -0.99)) and abs(f.pointOnFace.z * 10 - z) < 0.01:
+            return f
+    raise RuntimeError('no face at z %s' % z)
 
 
 def body0(c):
