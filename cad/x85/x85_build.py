@@ -8,7 +8,7 @@ Run stage by stage through the Fusion MCP script tool (or Fusion's Scripts and A
     importlib.reload(x85lib); importlib.reload(x85_build)
     x85_build.stage('params')
 
-Stages: doc, params, base, lid, led, internals, refs, conduits, check, text, look, views, exploded, sections, export.
+Stages: doc, params, base, lid, led, internals, refs, conduits, check, text, look, views, exploded, sections, export, tidy (run last).
 All sizes come from the Fusion user parameters defined in PARAMS.
 """
 import math
@@ -1277,6 +1277,124 @@ def stage_export():
         fh.write('\n'.join(rows) + '\n')
     print('\n'.join(rows))
     print('export ok')
+
+
+# =====================================================================  timeline tidy
+# Sections of the big parts, by sketch name prefix (first match wins). Other parts get one group each.
+SECTIONS = {
+    'BaseShell': [('outer form', ('plinth', 'body', 'taper')),
+                  ('panels and lit slots', ('panels', 'lit slots')),
+                  ('tube seat pocket', ('collar', 'crown fill', 'pocket profile')),
+                  ('conduit sockets', ('socket', 'set screw')),
+                  ('pillars', ('pillar',)),
+                  ('crown joint', ('joint',)),
+                  ('OLED console', ('OLED', 'bezel recess')),
+                  ('rear vents and DC jack', ('rear vents', 'DC jack')),
+                  ('engravings', ('engrave',)),
+                  ('logo', ('logo',))],
+    'LidShell': [('outer form', ('lid outline',)),
+                 ('panels and lit slots', ('lid panels', 'lid lit slots')),
+                 ('conduit sockets', ('socket', 'top trim')),
+                 ('module pocket and plate bosses', ('module pocket', 'plate')),
+                 ('fill opening', ('fill opening', 'top groove')),
+                 ('logo', ('logo',))],
+}
+
+
+def _owner(entity):
+    for attr in ('parentComponent', 'component'):
+        try:
+            c = getattr(entity, attr)
+            if c:
+                return c.name
+        except Exception:
+            pass
+    return '?'
+
+
+def _section(comp, sketch_name):
+    for label, prefixes in SECTIONS.get(comp, []):
+        if any(sketch_name.startswith(p) for p in prefixes):
+            return '%s: %s' % (comp, label)
+    return comp
+
+
+def stage_tidy():
+    """Group the timeline into named, collapsed blocks: one per part, and one per functional section for
+    BaseShell and LidShell. Idempotent: existing groups are dissolved first. Geometry is not touched."""
+    tl = L.des().timeline
+    for g in list(tl.timelineGroups):
+        g.deleteMe(False)
+    items = [tl.item(i) for i in range(tl.count)]
+    labels = []
+    for it in items:
+        e = it.entity
+        kind = e.objectType.split('::')[-1] if e else ''
+        comp = _owner(e) if e else '?'
+        if kind == 'Occurrence':
+            comp = e.component.name
+        labels.append([comp, kind, e.name if kind == 'Sketch' else None])
+    # sections: a sketch opens a section; planes take the next sketch's section, features the previous one
+    out = [None] * len(items)
+    cur = {}
+    for i, (comp, kind, sname) in enumerate(labels):
+        if kind == 'Sketch':
+            cur[comp] = _section(comp, sname)
+        out[i] = cur.get(comp, comp)
+    for i in range(len(items) - 1, -1, -1):
+        comp, kind, _ = labels[i]
+        if kind == 'ConstructionPlane':
+            for j in range(i + 1, min(i + 4, len(items))):
+                if labels[j][0] == comp and labels[j][1] == 'Sketch':
+                    out[i] = out[j]
+                    break
+    # the base split moves the upper body to BaseCrown: one block for the split, copy and remove
+    for i, (comp, kind, _) in enumerate(labels):
+        if kind in ('SplitBodyFeature', 'CopyPasteBody', 'RemoveFeature'):
+            out[i] = 'Base split: BaseShell / BaseCrown'
+    # occurrences open the block that follows them, except reused parts (UpperLighting reuses the LED
+    # module), which stay with the assembly that holds them; isolated one-item runs join their neighbours
+    seen_comp, holder = set(), None
+    for i in range(len(items) - 1):
+        comp, kind, _ = labels[i]
+        if kind != 'Occurrence':
+            continue
+        if comp in seen_comp:
+            out[i] = holder
+        else:
+            seen_comp.add(comp)
+            holder = comp
+            out[i] = None
+    for i in range(len(items) - 1, -1, -1):
+        if out[i] is None:
+            out[i] = out[i + 1] if i + 1 < len(items) and out[i + 1] else out[i - 1]
+    for i in range(1, len(items) - 1):
+        if out[i] != out[i - 1] and out[i - 1] == out[i + 1]:
+            out[i] = out[i - 1]
+    # contiguous runs -> groups, created from the end so earlier indices stay valid
+    runs = []
+    for i, lab in enumerate(out):
+        if runs and runs[-1][0] == lab:
+            runs[-1][2] = i
+        else:
+            runs.append([lab, i, i])
+    seen = {}
+    for lab, a, b in runs:
+        seen[lab] = seen.get(lab, 0) + 1
+    made = 0
+    count = {}
+    for lab, a, b in reversed(runs):
+        if b <= a:
+            continue
+        g = tl.timelineGroups.add(a, b)
+        n = seen[lab]
+        count[lab] = count.get(lab, n + 1) - 1
+        g.name = lab if n == 1 else '%s (%d)' % (lab, count[lab])
+        g.isCollapsed = True
+        made += 1
+    print('timeline items %d -> %d groups' % (len(items), made))
+    for lab, a, b in runs:
+        print('  %-40s %3d items' % (lab, b - a + 1))
 
 
 # =====================================================================  user logo (optional)

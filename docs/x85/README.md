@@ -17,7 +17,7 @@ import sys, importlib
 sys.path.insert(0, r'<repo>/cad/x85')
 import x85lib, x85_build
 importlib.reload(x85lib); importlib.reload(x85_build)
-for s in ('doc', 'params', 'base', 'lid', 'led', 'internals', 'refs', 'conduits', 'text', 'logo', 'look'):
+for s in ('doc', 'params', 'base', 'lid', 'led', 'internals', 'refs', 'conduits', 'text', 'logo', 'look', 'tidy'):
     x85_build.stage(s)
 x85_build.stage('check')     # interference report in cad/x85/out/interference.txt
 for s in ('views', 'exploded', 'sections'):
@@ -27,6 +27,7 @@ x85_build.stage('export')    # STEP (assembly position), STL / 3MF (print orient
 
 Run one stage per call: the base, check and export stages take a while. `base` deletes and rebuilds the whole Base component (BaseShell, BaseCrown, BottomPlate, TubeSeatPlate), so rerun `internals`, `text` and `look` after it.
 The `export` stage picks each part's print orientation itself: it meshes the part, tries the six axis-aligned orientations plus tilts about X (for the inclined OLED parts), and keeps the one with the least surface steeper than 45 degrees (`print_orientation.txt` lists the result).
+The `tidy` stage groups the timeline into about 40 named, collapsed blocks: one per part, and one per functional section for BaseShell (outer form, panels and lit slots, tube seat pocket, conduit sockets, pillars, crown joint, OLED console, rear vents and DC jack, base split, engravings) and LidShell. It only moves timeline items into groups, never changes geometry, and dissolves its old groups first, so rerun it last after any other stage.
 The optional `logo` stage engraves `cad/x85/logo.svg` (a file you supply) on the front face of the lid, scaled to 24 mm wide; it is skipped when the file is absent.
 To change the design, edit the user parameters in Fusion (Modify > Change Parameters) for the dimensions that are expression driven, or change `PARAMS` and rerun the stages from `params` on.
 
