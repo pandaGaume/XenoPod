@@ -1,0 +1,17 @@
+part | orientation | size on bed (mm) | overhang > 45 deg (mm2) | bed contact (mm2)
+BaseShell | upside down | 146.6 x 151.3 x 41 | 722 | 2233
+BaseCrown | as modelled | 146.6 x 127.3 x 14 | 731 | 5439
+BottomPlate | as modelled | 128.7 x 128.7 x 7 | 406 | 12620
+TubeSeatPlate | as modelled | 110 x 110 x 3 | 519 | 8679
+OLEDHolder | tilted -60 about X | 50.3 x 33.4 x 8 | 3 | 457
+OLEDBezel | tilted -60 about X | 33.5 x 22.5 x 2.5 | 0 | 442
+OLEDBracket | tilted -60 about X | 34.3 x 33.4 x 2 | 0 | 760
+ElectronicsTray | as modelled | 60 x 30 x 7.5 | 11 | 1731
+PumpHolder | as modelled | 52 x 42 x 18.5 | 238 | 1204
+SlotDiffusers | as modelled | 129.2 x 104.1 x 6.5 | 421 | 216
+LEDRingHolder | as modelled | 110 x 110 x 8 | 652 | 3722
+LEDDiffuser | upside down | 103.5 x 103.5 x 6.4 | 0 | 2586
+LEDRetainer | as modelled | 109.2 x 109.2 x 2 | 0 | 1350
+LidShell | upside down | 130 x 115.9 x 30 | 824 | 7276
+LidInnerPlate | upside down | 110 x 110 x 3 | 16 | 8628
+FillCap | upside down | 42 x 42 x 7.5 | 219 | 1114
