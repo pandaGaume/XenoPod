@@ -5,7 +5,8 @@ The source of truth is the build script, not a saved Fusion file:
 
 - [cad/x85/x85_build.py](../../cad/x85/x85_build.py): parameters and build stages
 - [cad/x85/x85lib.py](../../cad/x85/x85lib.py): sketch and feature helpers
-- `cad/x85/exports/`: STEP (assembly and each printed part), STL and 3MF per printed part
+- `cad/x85/exports/`: STEP (assembly and each printed part, in assembly position), STL and 3MF per printed part (in print orientation, lying on the bed), `print_orientation.txt`
+- [pcb/led_ring/](../../pcb/led_ring/README.md): the LED ring PCB (KiCad board, Gerbers, BOM and placement for assembly)
 
 ## Rebuild
 
@@ -21,10 +22,11 @@ for s in ('doc', 'params', 'base', 'lid', 'led', 'internals', 'refs', 'conduits'
 x85_build.stage('check')     # interference report in cad/x85/out/interference.txt
 for s in ('views', 'exploded', 'sections'):
     x85_build.stage(s)       # PNG views in docs/x85/
-x85_build.stage('export')    # STEP / STL / 3MF in cad/x85/exports/
+x85_build.stage('export')    # STEP (assembly position), STL / 3MF (print orientation) in cad/x85/exports/
 ```
 
-Run one stage per call: the base and check stages take a while. `base` deletes and rebuilds the whole Base component, so rerun `internals`, `text` and `look` after it.
+Run one stage per call: the base, check and export stages take a while. `base` deletes and rebuilds the whole Base component (BaseShell, BaseCrown, BottomPlate, TubeSeatPlate), so rerun `internals`, `text` and `look` after it.
+The `export` stage picks each part's print orientation itself: it meshes the part, tries the six axis-aligned orientations plus tilts about X (for the inclined OLED parts), and keeps the one with the least surface steeper than 45 degrees (`print_orientation.txt` lists the result).
 The optional `logo` stage engraves `cad/x85/logo.svg` (a file you supply) on the front face of the lid, scaled to 24 mm wide; it is skipped when the file is absent.
 To change the design, edit the user parameters in Fusion (Modify > Change Parameters) for the dimensions that are expression driven, or change `PARAMS` and rerun the stages from `params` on.
 
@@ -50,7 +52,8 @@ To change the design, edit the user parameters in Fusion (Modify > Change Parame
 - **Lit openings** (red marks on the reference image):
   - lid band and base top band: 12 through slots each, lit radially by the LED module through 12 windows in the holder wall and the diffuser outer skirt;
   - lower base panels: through slots on 9 faces (not the OLED console and its two neighbours), closed by the translucent `SlotDiffusers` part and lit by 9 LED strip segments.
-- **OLED console**: the screen sits in a raised console standing proud of the front face (about 23 mm), not in a recess. Its face is inclined `oledAngle` (30°) from the plinth top (z 12) to z 45, its front drops vertically to the table, and it is hollow (3 mm walls) and open into the base. It is 60 mm wide, wider than one 12-gon face, so the holder ears and bosses fit inside.
+- **OLED console**: the screen sits in a raised console standing proud of the front face (about 23 mm), not in a recess. Its face is inclined `oledAngle` (30°) from z 8 to z 41 (the split plane), its front drops vertically to the table, and it is hollow (3 mm walls), open at the bottom and into the base. It is 60 mm wide, wider than one 12-gon face, so the holder ears and bosses fit inside.
+- **Base in two printed parts**: `BaseShell` (z 0 to 41: plinth, panels, console, pillars) and `BaseCrown` (z 41 to 55: taper, lit ring slots, conduit sockets, tube seat cone). The joint plane is the underside of the old collar (`baseSplitZ` = `seatPlateZ` - 3); the crown is solid between the seat cone and the wall from z 41 to 48, so its joint face is flat and holds the inserts.
 - **Engraving** (0.6 mm deep, Arial bold): rear plinth face "XenoPod V1.0"; 210° face "BIOLOGICAL / CONTAINMENT UNIT"; 330° face "SPECIMEN 001". The brief puts the last two at 240° and 300°, which the console now covers.
 
 ## Parameters
@@ -69,7 +72,7 @@ Added parameters:
 | baseTopAF | ringPocketD + 2·shell + 2 | base top across flats |
 | ledAccentHeight | 2 | LED module visible above base / below lid |
 | ledHolderFloor / ledHolderWall | 1.6 / 3 | LED holder |
-| ledPcbID / ledPcbOD / ledPcbThickness | 89 / 103 / 1.6 | LED ring PCB (to confirm) |
+| ledPcbID / ledPcbOD / ledPcbThickness | 89 / 103 / 1.6 | LED ring PCB (pcb/led_ring) |
 | ledSkirtThickness | 1.2 | diffuser skirts |
 | ledRetainerWidth | 6 | retaining ring |
 | ledWindowCount / ledWindowAngle | 12 / 14° | radial windows, accent notches |
@@ -81,7 +84,8 @@ Added parameters:
 | lidSocketZ | lidBottomZ + 15 | lid socket axis height |
 | conduitX | derived | vertical conduit position (tangent to the bend) |
 | panelDepth / slotW / slotH | 0.8 / 16 / 2.5 | panels and lit slots |
-| oledHingeZ, oledTopZ, oledBayW | 12, 45, 60 | raised OLED console |
+| baseSplitZ | seatPlateZ - 3 (41) | joint plane BaseShell / BaseCrown |
+| oledTopZ, oledHingeZ, oledBayW | baseSplitZ (41), oledTopZ - 33 (8), 60 | raised OLED console, kept below the split |
 | oledPocketW/H/Depth | 29.3 / 28.4 / 8 | OLED pocket |
 | oledWinW/H/Offset | 24 / 13 / -0.5 | OLED active window (to confirm) |
 | pumpD / pumpL | 27 / 60 | air pump (to confirm) |
@@ -92,7 +96,8 @@ Added parameters:
 
 | # | Part | Qty | Material / source | Notes |
 |---|---|---|---|---|
-| 1 | BaseShell | 1 | PETG or ASA, matte black | printed |
+| 1 | BaseShell | 1 | PETG or ASA, matte black | printed, lower base (plinth, panels, console) |
+| 1b | BaseCrown | 1 | PETG / ASA | printed, upper base (taper, ring slots, conduit sockets, seat cone), 4 x M3 x 10 from below into inserts |
 | 2 | BottomPlate | 1 | PETG / ASA | printed, 4 counterbored M3 screws into pillars |
 | 3 | TubeSeatPlate | 1 | PETG / ASA | printed, gasket groove |
 | 4 | OLEDBezel | 1 | PETG / ASA | printed |
@@ -108,7 +113,7 @@ Added parameters:
 | 14 | LidInnerPlate | 1 | PETG / ASA | printed, gasket groove |
 | 15 | FillCap | 1 | PETG / ASA | printed |
 | 16 | Specimen tube 85 x 80 x 160 | 1 | borosilicate or acrylic | closed bottom assumed |
-| 17 | LED ring PCB 89 / 103, 24 LEDs | 2 | WS2812B or SK6812 ring | to confirm |
+| 17 | LED ring PCB 89 / 103, 24 x WS2812B 5050 | 2 | custom PCB, [pcb/led_ring](../../pcb/led_ring/README.md) | Gerbers, BOM and placement ready for assembly |
 | 18 | LED strip segments 20 mm | 9 | WS2812B strip | behind lower slots |
 | 19 | OLED 0.96 in I2C, 28.7 x 27.8 | 1 | SSD1306 module | |
 | 20 | Controller (ESP32 devkit class) | 1 | | to confirm |
@@ -120,31 +125,52 @@ Added parameters:
 | 26 | Air stone Ø20 | 1 | | |
 | 27 | Corrugated conduit 8 mm OD | 2 x about 0.25 m | | one electrical, one air |
 | 28 | Tube gaskets (flat or O-ring) | 2 | silicone | in seat plate and lid plate grooves |
-| 29 | M3 heat-set inserts | about 12 | brass | pillars, tray, pump holder |
+| 29 | M3 heat-set inserts (short, 5 to 6 mm) | about 16 | brass | pillars, crown joint, tray, pump holder |
 | 30 | M3 / M2.5 / M2 screws, M3 set screws | assorted | | conduit sockets use M3 set screws |
 | 31 | Rubber feet | 4 | | recesses in the bottom plate |
 
 ## Print orientation
 
-| Part | Orientation | Why |
-|---|---|---|
-| BaseShell | upside down, top face on the bed | open bottom faces up, chamfers instead of overhangs; the console bottom is then on top, flat |
-| BottomPlate | flat, outer face down | |
-| TubeSeatPlate | flat, gasket groove up | chamfer at the bottom prints as a 45° slope |
-| OLEDHolder, OLEDBracket, OLEDBezel | front face down | window edges stay clean |
-| ElectronicsTray | flat | |
-| PumpHolder | saddles up | |
-| SlotDiffusers | flanges flat on the bed | |
-| LEDRingHolder | floor down | |
-| LEDDiffuser | top ring down | skirts print upward |
-| LEDRetainer | flat, notched face up | |
-| LidShell | upright (top up) | the 45° lid chamfer and inclined sockets need no supports; check the socket bores |
-| LidInnerPlate | flat, gasket groove up | |
-| FillCap | grip up | |
+All parts fit a 220 x 220 mm bed and print without supports in the orientation of their STL / 3MF (already placed on the bed).
+What remains above 45 degrees is short bridges (lit slots 16 mm, holder windows 18 mm, insert and counterbore ceilings) and ledges under 1 mm.
+Figures from `print_orientation.txt` (overhang = surface steeper than 45°, bridges included):
+
+| Part | Orientation | Overhang (mm²) | What it is |
+|---|---|---|---|
+| BaseShell | upside down (joint face z 41 on the bed) | about 720 | lower lit slot bridges, 0.8 mm panel ledges, the two small OLED bosses |
+| BaseCrown | as modelled (joint face on the bed) | about 730 | ring slot bridges, insert hole ceilings |
+| BottomPlate | flat, outer face down | about 400 | counterbore and foot recess ceilings |
+| TubeSeatPlate | flat, chamfer down | about 520 | the 45° centring chamfer |
+| OLEDHolder, OLEDBracket, OLEDBezel | lying on their front face | 0 to 3 | |
+| ElectronicsTray | flat | about 10 | |
+| PumpHolder | saddles up | about 240 | cable tie slot bridges |
+| SlotDiffusers | flanges on the bed | about 420 | the bar ends (2 mm) |
+| LEDRingHolder | floor down | about 650 | the 12 window bridges |
+| LEDDiffuser | top ring down | 0 | |
+| LEDRetainer | flat | 0 | |
+| LidShell | upside down (top face on the bed) | about 820 | lit slot bridges, top groove |
+| LidInnerPlate | upside down | about 15 | |
+| FillCap | upside down (grip on the bed) | about 220 | the vent grooves |
+
+Changes made for printing:
+
+- The base is split at z 41 into `BaseShell` and `BaseCrown`. In one piece, the tube seat collar hung inside the taper (2400 mm² unsupported in any orientation).
+- The pillars and joint bosses now start at the split plane, so with the shell upside down they grow from the bed instead of starting in the air at z 3.
+- The OLED console has no floor any more (it was a 54 mm bridge with the shell upside down) and was lowered by 4 mm so it ends at the split plane.
+- The lid socket bosses stuck out 1.3 mm above the lid top: they are trimmed flush so the lid can print top face down (printed upright, its top is a 93 mm unsupported ceiling).
+
+## Assembly
+
+1. Heat-set the M3 inserts: 4 in the BaseCrown joint face, 4 at the bottom of the BaseShell pillars, 4 in the bottom plate tray bosses, 4 in the pump holder.
+2. Fit the DC jack, the slot diffusers and LED strip segments, and the OLED (bezel, OLED, holder, bracket) into BaseShell.
+3. Set BaseCrown on BaseShell (the bosses line up with the conduit sockets on the X axis; both 180° positions fit) and screw it from below with 4 x M3 x 10 through the joint bosses.
+4. Thread the wires and hose, then fit the tray, pump holder and bottom plate (4 x M3 into the pillars).
+5. Lower LED module: holder, LED ring PCB (wires down through the cable hole), diffuser, retainer (3 x M2), into the crown pocket on the seat plate.
+6. Tube, upper LED module and lid as before; conduits into their sockets (M3 set screws).
 
 ## Checks
 
-- Interference (53 bodies): no interference with volume. Two zero-volume contacts remain, conduit ends against the lid socket bores (`cad/x85/out/interference.txt`).
+- Interference (50 bodies, after the base split and the new LED PCB model): no interference with volume. Two zero-volume contacts remain, conduit ends against the lid socket bores (`cad/x85/out/interference.txt`).
 - Sections: XZ and YZ section images above. The YZ section shows the OLED, holder and bracket inside the console hollow.
 
 ## Limitations and open points
@@ -160,6 +186,8 @@ Added parameters:
 - The upper LED module is held in the lid pocket by friction fit; the lower one sits on the seat plate.
 - The buck converter has no fixing feature (tape or a small bracket).
 - The console meets the base taper with a small step at its top corners (cosmetic).
+- The BaseShell / BaseCrown joint has no locating lip: the 4 screws (3.4 mm holes) align it to about 0.2 mm. Glue can be added if the seam shows.
+- The LED ring PCB was laid out by script and checked by the script's own clearance check; open the KiCad file and run KiCad's DRC before ordering (see pcb/led_ring/README.md).
 - A build stage can leave a sub-component active in Fusion, which ghosts every other component. `stage()` reactivates the root component at the end; if the model looks see-through after manual edits, activate the root component.
 - No logo is engraved by default: the `logo` stage only engraves an SVG you supply.
 - Sealing (gaskets, vent of the fill cap) is to be validated on a print.

@@ -1,3 +1,3 @@
-bodies 53 interferences 2
- / ElectricalConduit (1)  <->   / LidShell : 0.00 mm3  bbox [-57.2, -1.0, 208.8, -57.0, 1.0, 209.0]
- / PneumaticConduit  <->   / LidShell : 0.00 mm3  bbox [57.0, -1.0, 208.8, 57.2, 1.0, 209.0]
+bodies 50 interferences 2
+ / LidShell  <->   / ElectricalConduit : 0.00 mm3  bbox [-57.3, -1.4, 208.8, -57.0, 1.4, 209.1]
+ / LidShell  <->   / PneumaticConduit : 0.00 mm3  bbox [57.0, -1.4, 208.8, 57.3, 1.4, 209.1]

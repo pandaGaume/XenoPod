@@ -10,11 +10,11 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'LEDRingHolder.step',
-/* time_stamp */ '2026-12-02T16:39:54+01:00',
+/* time_stamp */ '2026-12-03T12:42:26+01:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
-/* originating_system */ 'Autodesk Translation Framework v15.15.0.0',
+/* originating_system */ 'Autodesk Translation Framework v15.17.0.0',
 /* authorisation */ '');
 
 FILE_SCHEMA (('AUTOMOTIVE_DESIGN { 1 0 10303 214 3 1 1 }'));
@@ -2140,7 +2140,7 @@ SOLID_ANGLE_UNIT()
 #2080=PRODUCT_DEFINITION_SHAPE('',$,#2083);
 #2081=SHAPE_REPRESENTATION('',(#1235),#2073);
 #2082=PRODUCT_DEFINITION_CONTEXT('part definition',#2087,'design');
-#2083=PRODUCT_DEFINITION('2026-12-02-16-39-54-364','LEDRingHolder',#2084,
+#2083=PRODUCT_DEFINITION('2026-12-03-12-42-26-605','LEDRingHolder',#2084,
 #2082);
 #2084=PRODUCT_DEFINITION_FORMATION('',$,#2089);
 #2085=PRODUCT_RELATED_PRODUCT_CATEGORY('LEDRingHolder','LEDRingHolder',
@@ -2150,7 +2150,7 @@ SOLID_ANGLE_UNIT()
 #2087=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #2088=PRODUCT_CONTEXT('part definition',#2087,'mechanical');
-#2089=PRODUCT('2026-12-02-16-39-54-364','LEDRingHolder',$,(#2088));
+#2089=PRODUCT('2026-12-03-12-42-26-605','LEDRingHolder',$,(#2088));
 #2090=PRESENTATION_STYLE_ASSIGNMENT((#2092));
 #2091=PRESENTATION_STYLE_ASSIGNMENT((#2093));
 #2092=SURFACE_STYLE_USAGE(.BOTH.,#2094);

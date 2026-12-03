@@ -10,11 +10,11 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'ElectronicsTray.step',
-/* time_stamp */ '2026-12-02T16:39:52+01:00',
+/* time_stamp */ '2026-12-03T12:42:25+01:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
-/* originating_system */ 'Autodesk Translation Framework v15.15.0.0',
+/* originating_system */ 'Autodesk Translation Framework v15.17.0.0',
 /* authorisation */ '');
 
 FILE_SCHEMA (('AUTOMOTIVE_DESIGN { 1 0 10303 214 3 1 1 }'));
@@ -1466,7 +1466,7 @@ SOLID_ANGLE_UNIT()
 #1409=PRODUCT_DEFINITION_SHAPE('',$,#1412);
 #1410=SHAPE_REPRESENTATION('',(#856),#1402);
 #1411=PRODUCT_DEFINITION_CONTEXT('part definition',#1416,'design');
-#1412=PRODUCT_DEFINITION('2026-12-02-16-39-52-364','ElectronicsTray',#1413,
+#1412=PRODUCT_DEFINITION('2026-12-03-12-42-25-876','ElectronicsTray',#1413,
 #1411);
 #1413=PRODUCT_DEFINITION_FORMATION('',$,#1418);
 #1414=PRODUCT_RELATED_PRODUCT_CATEGORY('ElectronicsTray',
@@ -1476,7 +1476,7 @@ SOLID_ANGLE_UNIT()
 #1416=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #1417=PRODUCT_CONTEXT('part definition',#1416,'mechanical');
-#1418=PRODUCT('2026-12-02-16-39-52-364','ElectronicsTray',$,(#1417));
+#1418=PRODUCT('2026-12-03-12-42-25-876','ElectronicsTray',$,(#1417));
 #1419=PRESENTATION_STYLE_ASSIGNMENT((#1421));
 #1420=PRESENTATION_STYLE_ASSIGNMENT((#1422));
 #1421=SURFACE_STYLE_USAGE(.BOTH.,#1423);

@@ -81,8 +81,9 @@ PARAMS = [
     ('panelDepth', '0.8 mm', 'mm', 'Decorative panel recess'),
     ('slotW', '16 mm', 'mm', 'Lit slot length'),
     ('slotH', '2.5 mm', 'mm', 'Lit slot height'),
-    ('oledHingeZ', 'plinthHeight', 'mm', 'Bottom edge of the inclined OLED panel'),
-    ('oledTopZ', '45 mm', 'mm', 'Top edge of the inclined OLED panel'),
+    ('baseSplitZ', 'seatPlateZ - 3 mm', 'mm', 'Joint plane between BaseShell and BaseCrown (collar underside)'),
+    ('oledTopZ', 'baseSplitZ', 'mm', 'Top edge of the inclined OLED panel (kept below the split plane)'),
+    ('oledHingeZ', 'oledTopZ - 33 mm', 'mm', 'Bottom edge of the inclined OLED panel'),
     ('oledBayW', '60 mm', 'mm', 'Width of the raised OLED console'),
     ('oledPocketW', '29.3 mm', 'mm', 'OLED pocket width'),
     ('oledPocketH', '28.4 mm', 'mm', 'OLED pocket height'),
@@ -134,6 +135,12 @@ LIT_FACES = range(2, 11)          # faces with a lower lit slot (k: azimuth -90 
 JACK_Z = 33.0                     # jack body z 28..38: above the controller (27.5), below the taper (38)
 PILLAR_ANGLES = (45, 135, 225, 315)
 PILLAR_R = 60.5
+JOINT_ANGLES = (20, 160, 200, 340)  # BaseShell / BaseCrown screws: clear of the pillars, socket blocks, console and jack
+JOINT_R = 59.0
+LED_R = 47.8                      # LED centre radius on the ring PCB (pcb/led_ring/gen_led_ring.py uses the same)
+LED_COUNT = 24
+LED_SIZE = 5.0                    # WS2812B 5050
+LED_H = 1.6
 
 
 def pillar_xy():
@@ -240,6 +247,19 @@ def stage_base():
     circle(s, (0, 0, ev('seatPlateZ') - 3), 'ringPocketD - 10.5 mm', 'origin')
     circle(s, (0, 0, ev('seatPlateZ') - 3), 'ringPocketD + 6 mm', 'origin')
     ext(c, pick(s, ann('ringPocketD + 6 mm', 'ringPocketD - 10.5 mm')), 'baseHeight - seatPlateZ + 2 mm', JOIN)
+    # crown fill: solid from the split plane up to z + 7, between the seat cone and the taper wall, so the
+    # crown has a flat joint face (no hanging collar) and room for the joint inserts. The 12-gons follow the
+    # inner face of the taper (+0.3 mm into the wall).
+    zs = ev('baseSplitZ')
+    r_b, r_t = ev('baseBodyAF') / 2, ev('baseTopAF') / 2
+    k_t = (r_b - r_t) / (ev('baseHeight') - ev('baseTaperZ'))
+    off = ev('shellThickness') / math.cos(math.atan(k_t)) - 0.3
+
+    def af_in(z):
+        return 2 * (r_b - k_t * (z - ev('baseTaperZ')) - off)
+    s1 = sk(c, pz(c, 'baseSplitZ'), 'crown fill low'); ngon(s1, 12, af_in(zs), zs)
+    s2 = sk(c, pz(c, 'baseSplitZ + 7 mm'), 'crown fill top'); ngon(s2, 12, af_in(zs + 7), zs + 7)
+    loft(c, [pick(s1), pick(s2)], JOIN)
     rpk = ev('ringPocketD') / 2
     r0 = ev('ledRingOD') / 2 - ev('seatChamfer') + 0.25 * math.sqrt(2)
     z0 = ev('seatPlateZ')
@@ -290,11 +310,31 @@ def stage_base():
     s = sk(c, pz(c, 'bottomPlateThickness'), 'pillars')
     for (x, y) in pillar_xy():
         circle(s, (x, y, ev('bottomPlateThickness')), '8 mm', {'x': '%.3f mm' % x, 'y': '%.3f mm' % y})
-    ext(c, allp(s), '40 mm - bottomPlateThickness', JOIN)
+    # up to the split plane: the shell is printed upside down, the pillars then start on the bed
+    ext(c, allp(s), 'baseSplitZ - bottomPlateThickness', JOIN)
     s = sk(c, pz(c, 'bottomPlateThickness'), 'pillar inserts')
     for (x, y) in pillar_xy():
         circle(s, (x, y, ev('bottomPlateThickness')), '4 mm')
     ext(c, allp(s), '8 mm', CUT)
+
+    # ---- BaseShell / BaseCrown joint: 4 x M3 x 10 from below, heat-set inserts in the crown
+    jp = [(JOINT_R * math.cos(math.radians(a)), JOINT_R * math.sin(math.radians(a))) for a in JOINT_ANGLES]
+    s = sk(c, pz(c, 30), 'joint bosses')
+    for (x, y) in jp:
+        circle(s, (x, y, 30), '9 mm')
+    ext(c, allp(s), 'baseSplitZ - 30 mm', JOIN)
+    s = sk(c, pz(c, 30), 'joint holes')
+    for (x, y) in jp:
+        circle(s, (x, y, 30), '3.4 mm')
+    ext(c, allp(s), 'baseSplitZ - 30 mm', CUT)
+    s = sk(c, pz(c, 30), 'joint counterbores')
+    for (x, y) in jp:
+        circle(s, (x, y, 30), '6.5 mm')
+    ext(c, allp(s), '6 mm', CUT)
+    s = sk(c, pz(c, 'baseSplitZ'), 'joint inserts')
+    for (x, y) in jp:
+        circle(s, (x, y, zs), '4 mm')
+    ext(c, allp(s), '5 mm', CUT)
 
     # ---- raised OLED console: an inclined hollow block standing proud of the front face.
     # Its screen face is inclined by oledAngle; the bottom edge sits on the plinth (oledHingeZ),
@@ -313,15 +353,14 @@ def stage_base():
     # behind the plinth wall (y > yF) the console stops at z = t to leave room for the bottom plate
     poly(s, [(0, yb, t), (0, yF, t), (0, yF, 0), (0, y0, 0), (0, y0, zH), (0, yF, zT), (0, yb, zT)])
     ext_sym(c, pick(s), 'oledBayW', JOIN)
-    # hollow: t walls on the front, the screen and the roof, a t floor in front of the body,
-    # open into the base behind (the bottom plate closes it)
+    # hollow: t walls on the front, the screen and the roof; open at the bottom (no floor, so the shell
+    # prints upside down without a bridge) and into the base behind
     ta = math.tan(math.radians(ev('oledAngle')))
     off = t / ca                                    # inner screen line offset along y
     z1 = zH - (off - t) / ta                        # inner screen line meets the inner front wall
     yR = y0 + (zT - t - zH) * ta + off
     s = sk(c, c.yZConstructionPlane, 'OLED console hollow')
-    poly(s, [(0, y0 + t, t), (0, y0 + t, z1), (0, yR, zT - t), (0, yb + 6, zT - t), (0, yb + 6, -1),
-             (0, yF + t, -1), (0, yF + t, t)])
+    poly(s, [(0, y0 + t, -1), (0, y0 + t, z1), (0, yR, zT - t), (0, yb + 6, zT - t), (0, yb + 6, -1)])
     ext_sym(c, pick(s), 'oledBayW - 2 * shellThickness', CUT)
     ww, wh = ev('oledWinW') / 2, ev('oledWinH') / 2
     s = sk(c, I.plane, 'bezel recess'); I.rect(s, -ww - 5, ww + 5, I.vc - wh - 5, I.vc + wh + 5)
@@ -351,7 +390,17 @@ def stage_base():
     r = ev('baseBodyAF') / 2
     circle(s, (r * math.cos(math.radians(120)), r * math.sin(math.radians(120)), JACK_Z), '8 mm')
     ext_sym(c, pick(s), '2 * shellThickness + 4 mm', CUT)
-    print('BaseShell bodies', c.bRepBodies.count, round(body0(c).volume * 1000))
+
+    # ---- split at baseSplitZ: BaseShell (z 0 to split) and BaseCrown (split to top), both printed upside down
+    sf = c.features.splitBodyFeatures
+    sf.add(sf.createInput(body0(c), pz(c, 'baseSplitZ'), True))
+    upper = max(list(c.bRepBodies), key=lambda b: b.boundingBox.maxPoint.z)
+    cc = child(base, 'BaseCrown')
+    cc.features.copyPasteBodies.add(upper)
+    body0(cc).name = 'BaseCrown'
+    c.features.removeFeatures.add(upper)
+    body0(c).name = 'BaseShell'
+    print('BaseShell', c.bRepBodies.count, round(body0(c).volume * 1000), 'BaseCrown', round(body0(cc).volume * 1000))
 
     # =============== BottomPlate
     c = child(base, 'BottomPlate')
@@ -458,6 +507,9 @@ def stage_lid():
                       (B1[0] + 3 * p[0], 0, B1[1] + 3 * p[1]), (B1[0] + rb * p[0], 0, B1[1] + rb * p[1]),
                       (A0b[0] + rb * p[0], 0, A0b[1] + rb * p[1])])
         revolve(c, pick(s), CUT, axis=ln[0])
+    # the socket bosses reach 1.3 mm above the lid top: trim them flush (the lid prints top face down)
+    s = sk(c, pz(c, 'lidTopZ'), 'top trim'); circle(s, (0, 0, zt), 'lidOD + 20 mm', 'origin')
+    ext(c, pick(s), '10 mm', CUT)
 
     # ---- LED module + inner plate pocket
     s = sk(c, pz(c, 'lidBottomZ'), 'module pocket'); circle(s, (0, 0, zb), 'ringPocketD', 'origin')
@@ -576,12 +628,23 @@ def stage_led():
     # ---- LEDRingPCB (reference)
     c = child(low, 'LEDRingPCB')
     annulus_body(c, 'tubeBottomZ + ledHolderFloor', 'ledPcbOD', 'ledPcbID', 'ledPcbThickness', NB, 'LEDRingPCB')
-    s = sk(c, pz(c, 'tubeBottomZ + ledHolderFloor + ledPcbThickness'), 'LEDs')
+    # 24 x WS2812B 5050 (tangential, as on pcb/led_ring) + 0603 decoupling capacitors in the gaps
     zl = z0 + ev('ledHolderFloor') + ev('ledPcbThickness')
-    for k in range(24):
-        a = math.radians(7.5 + 15 * k)
-        cx, cy = rc * math.cos(a), rc * math.sin(a)
-        poly(s, [(cx - 1.4, cy - 1.4, zl), (cx + 1.4, cy - 1.4, zl), (cx + 1.4, cy + 1.4, zl), (cx - 1.4, cy + 1.4, zl)])
+
+    def box(s, a, r, du, dv, hu, hv):
+        u = (-math.sin(a), math.cos(a)); n = (math.cos(a), math.sin(a))
+        cx, cy = r * n[0] + du * u[0] + dv * n[0], r * n[1] + du * u[1] + dv * n[1]
+        poly(s, [(cx + su * hu * u[0] + sv * hv * n[0], cy + su * hu * u[1] + sv * hv * n[1], zl)
+                 for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    s = sk(c, pz(c, 'tubeBottomZ + ledHolderFloor + ledPcbThickness'), 'LEDs')
+    for k in range(LED_COUNT):
+        box(s, math.radians(7.5 + 15 * k), LED_R, 0, 0, LED_SIZE / 2, LED_SIZE / 2)
+    ext(c, allp(s), LED_H, JOIN)
+    s = sk(c, pz(c, 'tubeBottomZ + ledHolderFloor + ledPcbThickness'), 'capacitors')
+    for k in range(LED_COUNT):
+        if k == 11:
+            continue   # the gap at 180 deg holds the wire pads
+        box(s, math.radians(15 + 15 * k), 48.0, -1.5, -1.6, 0.8, 0.4)
     ext(c, allp(s), '0.8 mm', JOIN)
 
     # ---- LEDDiffuser (translucent PETG / frosted PMMA): top ring + inner skirt + outer skirt
@@ -970,7 +1033,7 @@ def stage_text():
 
 # =====================================================================  appearances
 LOOK = [
-    (('BaseShell', 'BottomPlate', 'TubeSeatPlate', 'OLEDHolder', 'OLEDBezel', 'OLEDBracket', 'ElectronicsTray',
+    (('BaseShell', 'BaseCrown', 'BottomPlate', 'TubeSeatPlate', 'OLEDHolder', 'OLEDBezel', 'OLEDBracket', 'ElectronicsTray',
       'PumpHolder', 'LEDRingHolder', 'LEDRetainer', 'LidShell', 'LidInnerPlate', 'FillCap',
       'ElectricalConduit', 'PneumaticConduit'), r'^(Plastic - Matte \(Black\)|Plastique - Mat \(noir\))$'),
     (('LEDDiffuser', 'SlotDiffusers'), r'^(Plastic - Translucent Matte \(Blue\)|Plastique - Translucide mat \(bleu\))$'),
@@ -990,7 +1053,7 @@ def stage_look():
 # =====================================================================  views, sections, exports
 DOCS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs', 'x85'))
 EXPORTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exports')
-PRINTED = ['BaseShell', 'BottomPlate', 'TubeSeatPlate', 'OLEDHolder', 'OLEDBezel', 'OLEDBracket', 'ElectronicsTray',
+PRINTED = ['BaseShell', 'BaseCrown', 'BottomPlate', 'TubeSeatPlate', 'OLEDHolder', 'OLEDBezel', 'OLEDBracket', 'ElectronicsTray',
            'PumpHolder', 'SlotDiffusers', 'LEDRingHolder', 'LEDDiffuser', 'LEDRetainer', 'LidShell', 'LidInnerPlate', 'FillCap']
 VIEWS = {
     'front': ((0, -1, 0), (0, 0, 1)),
@@ -1032,14 +1095,14 @@ def stage_views():
         _shoot('x85-' + n, e, u)
 
 
-EXPLODE = {'LowerLighting': 40, 'SpecimenTube': 80, 'UpperLighting': 120, 'Lid': 160, 'Conduits': None}
+EXPLODE = {'BaseCrown': 25, 'LowerLighting': 50, 'SpecimenTube': 90, 'UpperLighting': 130, 'Lid': 170, 'Conduits': None}
 
 
 def stage_exploded():
     R = root()
     saved = []
     try:
-        for o in R.occurrences:
+        for o in list(R.occurrences) + [o for o in R.allOccurrences if o.component.name == 'BaseCrown']:
             dz = EXPLODE.get(o.component.name, 0)
             saved.append((o, o.transform2.copy(), o.isLightBulbOn))
             if dz is None:
@@ -1070,29 +1133,149 @@ def stage_sections():
             sec.deleteMe()
 
 
+def _rot(axis, deg):
+    a = math.radians(deg)
+    c_, s_ = math.cos(a), math.sin(a)
+    if axis == 'x':
+        return ((1, 0, 0), (0, c_, -s_), (0, s_, c_))
+    return ((c_, 0, s_), (0, 1, 0), (-s_, 0, c_))
+
+
+# candidate print orientations: the 6 axis-aligned ones, plus tilts about X for the inclined OLED parts
+ORIENTS = [('as modelled', _rot('x', 0)), ('upside down', _rot('x', 180)), ('on +Y face', _rot('x', 90)),
+           ('on -Y face', _rot('x', -90)), ('on +X face', _rot('y', -90)), ('on -X face', _rot('y', 90))]
+ORIENTS += [('tilted %+d about X' % d, _rot('x', d)) for d in (30, -30, 60, -60, 120, -120, 150, -150)]
+OVERHANG_NZ = -0.71          # faces steeper than 45 deg from vertical need support
+
+
+def _mesh(comp):
+    tris = []
+    for b in comp.bRepBodies:
+        if not b.isSolid or b.volume < 1e-6:
+            continue
+        mc = b.meshManager.createMeshCalculator()
+        mc.setQuality(adsk.fusion.TriangleMeshQualityOptions.LowQualityTriangleMesh)
+        m = mc.calculate()
+        p, ix = m.nodeCoordinatesAsDouble, m.nodeIndices
+        for i in range(0, len(ix), 3):
+            tris.append([(p[3 * j] * 10, p[3 * j + 1] * 10, p[3 * j + 2] * 10) for j in ix[i:i + 3]])
+    return tris
+
+
+def _score(tris, R):
+    pts = [[tuple(sum(R[r][k] * v[k] for k in range(3)) for r in range(3)) for v in t] for t in tris]
+    zmin = min(v[2] for t in pts for v in t)
+    zmax = max(v[2] for t in pts for v in t)
+    over = contact = 0.0
+    for t in pts:
+        u = [t[1][k] - t[0][k] for k in range(3)]
+        w = [t[2][k] - t[0][k] for k in range(3)]
+        n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        a2 = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2)
+        if a2 == 0:
+            continue
+        nz = n[2] / a2
+        zc = (t[0][2] + t[1][2] + t[2][2]) / 3
+        if nz < -0.99 and zc < zmin + 0.05:
+            contact += a2 / 2
+        elif nz < OVERHANG_NZ and zc > zmin + 0.05:
+            over += a2 / 2
+    return over, contact, zmax - zmin
+
+
+def _orient(comp):
+    tris = _mesh(comp)
+    best = None
+    for name, R in ORIENTS:
+        over, contact, h = _score(tris, R)
+        # prefer axis-aligned orientations unless a tilt saves real support
+        score = over - 0.05 * contact + (40 if 'tilted' in name else 0)
+        if best is None or score < best[0]:
+            best = (score, name, R, over, contact, h)
+    return best[1:]
+
+
+def _print_mesh(comp, R):
+    """Fine mesh of comp rotated by R, lying on z = 0 and centred on the origin: [(vertices, triangles)] per body."""
+    out = []
+    for b in comp.bRepBodies:
+        if not b.isSolid or b.volume < 1e-6:
+            continue
+        mc = b.meshManager.createMeshCalculator()
+        mc.setQuality(adsk.fusion.TriangleMeshQualityOptions.HighQualityTriangleMesh)
+        m = mc.calculate()
+        p, ix = m.nodeCoordinatesAsDouble, m.nodeIndices
+        vs = []
+        for j in range(0, len(p), 3):
+            v = (p[j] * 10, p[j + 1] * 10, p[j + 2] * 10)
+            vs.append(tuple(sum(R[r][k] * v[k] for k in range(3)) for r in range(3)))
+        out.append((vs, [tuple(ix[i:i + 3]) for i in range(0, len(ix), 3)]))
+    allv = [v for vs, _ in out for v in vs]
+    lo = [min(v[i] for v in allv) for i in range(3)]
+    hi = [max(v[i] for v in allv) for i in range(3)]
+    sh = (-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])
+    out = [([(v[0] + sh[0], v[1] + sh[1], v[2] + sh[2]) for v in vs], ts) for vs, ts in out]
+    return out, [round(hi[i] - lo[i], 1) for i in range(3)]
+
+
+def _write_stl(path, meshes, name):
+    import struct
+    tris = [(vs[a], vs[b], vs[c]) for vs, ts in meshes for a, b, c in ts]
+    with open(path, 'wb') as fh:
+        fh.write(('XenoPod X85 %s, print orientation, mm' % name).encode()[:80].ljust(80, b' '))
+        fh.write(struct.pack('<I', len(tris)))
+        for t in tris:
+            u = [t[1][k] - t[0][k] for k in range(3)]
+            w = [t[2][k] - t[0][k] for k in range(3)]
+            n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+            ln = math.sqrt(sum(x * x for x in n)) or 1.0
+            fh.write(struct.pack('<12fH', n[0] / ln, n[1] / ln, n[2] / ln, *t[0], *t[1], *t[2], 0))
+
+
+def _write_3mf(path, meshes, name):
+    import zipfile
+    objs = []
+    for i, (vs, ts) in enumerate(meshes, 1):
+        v = ''.join('<vertex x="%.4f" y="%.4f" z="%.4f"/>' % p for p in vs)
+        t = ''.join('<triangle v1="%d" v2="%d" v3="%d"/>' % tr for tr in ts)
+        objs.append('<object id="%d" name="%s %d" type="model"><mesh><vertices>%s</vertices><triangles>%s</triangles></mesh></object>'
+                    % (i, name, i, v, t))
+    items = ''.join('<item objectid="%d"/>' % i for i in range(1, len(meshes) + 1))
+    model = ('<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>%s</resources>'
+             '<build>%s</build></model>' % (''.join(objs), items))
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                   '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
+        z.writestr('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+        z.writestr('3D/3dmodel.model', model)
+
+
 def stage_export():
+    """STEP in assembly position (CAD); STL and 3MF in print orientation, lying on the bed."""
     em = L.des().exportManager
     for sub in ('step', 'stl', '3mf'):
         os.makedirs(os.path.join(EXPORTS, sub), exist_ok=True)
     R = root()
     print('asm', em.execute(em.createSTEPExportOptions(os.path.join(EXPORTS, 'step', 'XENOPOD_X85_assembly.step'), R)))
-    occs = {o.component.name: o for o in R.allOccurrences}
+    rows = ['part | orientation | size on bed (mm) | overhang > 45 deg (mm2) | bed contact (mm2)']
     for n in PRINTED:
-        o = occs.get(n)
-        if not o:
+        comp = find(n)
+        if not comp:
             print('missing', n)
             continue
-        em.execute(em.createSTEPExportOptions(os.path.join(EXPORTS, 'step', n + '.step'), o.component))
-        so = em.createSTLExportOptions(o, os.path.join(EXPORTS, 'stl', n + '.stl'))
-        so.meshRefinement = adsk.fusion.MeshRefinementSettings.MeshRefinementHigh
-        so.sendToPrintUtility = False
-        em.execute(so)
-        try:
-            to = em.createC3MFExportOptions(o, os.path.join(EXPORTS, '3mf', n + '.3mf'))
-            to.sendToPrintUtility = False
-            em.execute(to)
-        except Exception as e:
-            print('3mf', n, e)
+        em.execute(em.createSTEPExportOptions(os.path.join(EXPORTS, 'step', n + '.step'), comp))
+        name, Rm, over, contact, h = _orient(comp)
+        meshes, size = _print_mesh(comp, Rm)
+        _write_stl(os.path.join(EXPORTS, 'stl', n + '.stl'), meshes, n)
+        _write_3mf(os.path.join(EXPORTS, '3mf', n + '.3mf'), meshes, n)
+        rows.append('%s | %s | %s | %.0f | %.0f' % (n, name, ' x '.join('%g' % v for v in size), over, contact))
+    em.execute(em.createSTEPExportOptions(os.path.join(EXPORTS, 'step', 'LEDRingPCB.step'), find('LEDRingPCB')))
+    with open(os.path.join(EXPORTS, 'print_orientation.txt'), 'w', encoding='utf-8') as fh:
+        fh.write('\n'.join(rows) + '\n')
+    print('\n'.join(rows))
     print('export ok')
 
 

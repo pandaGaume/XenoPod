@@ -10,11 +10,11 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'TubeSeatPlate.step',
-/* time_stamp */ '2026-12-02T16:39:50+01:00',
+/* time_stamp */ '2026-12-03T12:42:25+01:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
-/* originating_system */ 'Autodesk Translation Framework v15.15.0.0',
+/* originating_system */ 'Autodesk Translation Framework v15.17.0.0',
 /* authorisation */ '');
 
 FILE_SCHEMA (('AUTOMOTIVE_DESIGN { 1 0 10303 214 3 1 1 }'));
@@ -297,7 +297,7 @@ SOLID_ANGLE_UNIT()
 #246=PRODUCT_DEFINITION_SHAPE('',$,#249);
 #247=SHAPE_REPRESENTATION('',(#142),#239);
 #248=PRODUCT_DEFINITION_CONTEXT('part definition',#253,'design');
-#249=PRODUCT_DEFINITION('2026-12-02-16-39-50-125','TubeSeatPlate',#250,
+#249=PRODUCT_DEFINITION('2026-12-03-12-42-25-140','TubeSeatPlate',#250,
 #248);
 #250=PRODUCT_DEFINITION_FORMATION('',$,#255);
 #251=PRODUCT_RELATED_PRODUCT_CATEGORY('TubeSeatPlate','TubeSeatPlate',(#255));
@@ -306,7 +306,7 @@ SOLID_ANGLE_UNIT()
 #253=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #254=PRODUCT_CONTEXT('part definition',#253,'mechanical');
-#255=PRODUCT('2026-12-02-16-39-50-125','TubeSeatPlate',$,(#254));
+#255=PRODUCT('2026-12-03-12-42-25-140','TubeSeatPlate',$,(#254));
 #256=PRESENTATION_STYLE_ASSIGNMENT((#258));
 #257=PRESENTATION_STYLE_ASSIGNMENT((#259));
 #258=SURFACE_STYLE_USAGE(.BOTH.,#260);

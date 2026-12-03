@@ -10,11 +10,11 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'SlotDiffusers.step',
-/* time_stamp */ '2026-12-02T16:39:53+01:00',
+/* time_stamp */ '2026-12-03T12:42:26+01:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
-/* originating_system */ 'Autodesk Translation Framework v15.15.0.0',
+/* originating_system */ 'Autodesk Translation Framework v15.17.0.0',
 /* authorisation */ '');
 
 FILE_SCHEMA (('AUTOMOTIVE_DESIGN { 1 0 10303 214 3 1 1 }'));
@@ -2739,7 +2739,7 @@ SOLID_ANGLE_UNIT()
 #2675=PRODUCT_DEFINITION_SHAPE('',$,#2678);
 #2676=SHAPE_REPRESENTATION('',(#1690),#2668);
 #2677=PRODUCT_DEFINITION_CONTEXT('part definition',#2682,'design');
-#2678=PRODUCT_DEFINITION('2026-12-02-16-39-53-632','SlotDiffusers',#2679,
+#2678=PRODUCT_DEFINITION('2026-12-03-12-42-26-368','SlotDiffusers',#2679,
 #2677);
 #2679=PRODUCT_DEFINITION_FORMATION('',$,#2684);
 #2680=PRODUCT_RELATED_PRODUCT_CATEGORY('SlotDiffusers','SlotDiffusers',
@@ -2749,7 +2749,7 @@ SOLID_ANGLE_UNIT()
 #2682=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #2683=PRODUCT_CONTEXT('part definition',#2682,'mechanical');
-#2684=PRODUCT('2026-12-02-16-39-53-632','SlotDiffusers',$,(#2683));
+#2684=PRODUCT('2026-12-03-12-42-26-368','SlotDiffusers',$,(#2683));
 #2685=PRESENTATION_STYLE_ASSIGNMENT((#2687));
 #2686=PRESENTATION_STYLE_ASSIGNMENT((#2688));
 #2687=SURFACE_STYLE_USAGE(.BOTH.,#2689);

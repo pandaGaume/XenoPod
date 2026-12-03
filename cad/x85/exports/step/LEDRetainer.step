@@ -10,11 +10,11 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'LEDRetainer.step',
-/* time_stamp */ '2026-12-02T16:39:55+01:00',
+/* time_stamp */ '2026-12-03T12:42:27+01:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
-/* originating_system */ 'Autodesk Translation Framework v15.15.0.0',
+/* originating_system */ 'Autodesk Translation Framework v15.17.0.0',
 /* authorisation */ '');
 
 FILE_SCHEMA (('AUTOMOTIVE_DESIGN { 1 0 10303 214 3 1 1 }'));
@@ -2094,7 +2094,7 @@ SOLID_ANGLE_UNIT()
 #2031=PRODUCT_DEFINITION_SHAPE('',$,#2034);
 #2032=SHAPE_REPRESENTATION('',(#1226),#2024);
 #2033=PRODUCT_DEFINITION_CONTEXT('part definition',#2038,'design');
-#2034=PRODUCT_DEFINITION('2026-12-02-16-39-55-563','LEDRetainer',#2035,
+#2034=PRODUCT_DEFINITION('2026-12-03-12-42-27-101','LEDRetainer',#2035,
 #2033);
 #2035=PRODUCT_DEFINITION_FORMATION('',$,#2040);
 #2036=PRODUCT_RELATED_PRODUCT_CATEGORY('LEDRetainer','LEDRetainer',(#2040));
@@ -2103,7 +2103,7 @@ SOLID_ANGLE_UNIT()
 #2038=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #2039=PRODUCT_CONTEXT('part definition',#2038,'mechanical');
-#2040=PRODUCT('2026-12-02-16-39-55-563','LEDRetainer',$,(#2039));
+#2040=PRODUCT('2026-12-03-12-42-27-101','LEDRetainer',$,(#2039));
 #2041=PRESENTATION_STYLE_ASSIGNMENT((#2043));
 #2042=PRESENTATION_STYLE_ASSIGNMENT((#2044));
 #2043=SURFACE_STYLE_USAGE(.BOTH.,#2045);
